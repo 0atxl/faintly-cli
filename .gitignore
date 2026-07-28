@@ -1,0 +1,9 @@
+/target/
+/.idea/
+/.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Local planning document. Keep product decisions in tracked documentation.
+/implementation.md
