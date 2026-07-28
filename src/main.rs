@@ -11,11 +11,12 @@ use serde::Serialize;
 use url::Url;
 use zeroxbin_cli::{
     api::{ApiClient, ClientError, DEFAULT_SERVER_URL},
+    crypto::{DecryptionError, decrypt_payload, encrypt_payload, with_key_fragment},
     model::{
         CreatePasteRequest, CreatePasteResponse, Expiry, GetPasteResponse, MAX_CONTENT_BYTES,
         PlaintextPayload,
     },
-    target::Target,
+    target::{Target, TargetError},
 };
 
 const HELP: &str = "\
@@ -32,6 +33,7 @@ Put options:
   --language <NAME>    Optional language name
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
+  --encrypt            Encrypt title, language, and content locally
   --server <URL>       Override OXBIN_URL and https://0xbin.app
   --json               Emit stable versioned JSON
 
@@ -50,6 +52,7 @@ Options:
   --language <NAME>    Optional language name
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
+  --encrypt            Encrypt title, language, and content locally
   --server <URL>       Override OXBIN_URL and https://0xbin.app
   --json               Emit stable versioned JSON
   -h, --help           Show this help
@@ -117,7 +120,17 @@ fn put(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
 
     let content = read_input(options.input.as_deref())?;
     let payload = PlaintextPayload::new(options.title, options.language, content);
-    let request = CreatePasteRequest::plaintext(payload, options.expiry, options.once);
+    let encrypted = options
+        .encrypt
+        .then(|| encrypt_payload(&payload))
+        .transpose()
+        .map_err(|error| CliError::runtime(error.to_string()))?;
+    let request = match &encrypted {
+        Some(encrypted) => {
+            CreatePasteRequest::encrypted(encrypted.envelope.clone(), options.expiry, options.once)
+        }
+        None => CreatePasteRequest::plaintext(payload, options.expiry, options.once),
+    };
     request
         .validate()
         .map_err(|error| CliError::runtime(error.to_string()))?;
@@ -128,7 +141,12 @@ fn put(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
         .create(&request)
         .map_err(|error| CliError::runtime(client_message(&error)))?;
 
-    print_created(&created, options.json)
+    let url = match encrypted {
+        Some(encrypted) => with_key_fragment(&created.url, encrypted.key())
+            .map_err(|error| CliError::runtime(error.to_string()))?,
+        None => created.url.clone(),
+    };
+    print_created(&created, &url, options.json)
 }
 
 fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
@@ -144,7 +162,10 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
             .as_deref()
             .expect("parse_get requires a target unless help was requested"),
     )
-    .map_err(|error| CliError::usage(error.to_string()))?;
+    .map_err(|error| match error {
+        TargetError::InvalidFragmentKey => CliError::runtime(DecryptionError.to_string()),
+        TargetError::InvalidTarget => CliError::usage(error.to_string()),
+    })?;
     let client = match resolve_server_override(options.server)? {
         Some(server) => {
             let origin = Url::parse(&server).map_err(|_| CliError::usage("invalid server URL"))?;
@@ -168,9 +189,14 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
         GetPasteResponse::Burn(_) => Err(CliError::runtime(
             "this is a burn-after-read paste; use `0xbin consume` to reveal it deliberately",
         )),
-        GetPasteResponse::Paste(paste) if paste.is_encrypted => Err(CliError::runtime(
-            "encrypted paste retrieval is not implemented yet",
-        )),
+        GetPasteResponse::Paste(paste) if paste.is_encrypted => {
+            let envelope = paste
+                .envelope
+                .expect("validated encrypted responses contain an envelope");
+            let payload = decrypt_payload(&envelope, target.fragment_key().unwrap_or(""))
+                .map_err(|error| CliError::runtime(error.to_string()))?;
+            write_content(payload.content.as_bytes())
+        }
         GetPasteResponse::Paste(paste) => {
             let payload = paste
                 .payload
@@ -186,6 +212,7 @@ struct PutOptions {
     language: String,
     expiry: Expiry,
     once: bool,
+    encrypt: bool,
     server: String,
     json: bool,
     help: bool,
@@ -206,6 +233,8 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
     let mut expiry = None;
     let mut once = false;
     let mut once_seen = false;
+    let mut encrypt = false;
+    let mut encrypt_seen = false;
     let mut server = None;
     let mut json = false;
     let mut json_seen = false;
@@ -256,6 +285,13 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
                 once = true;
                 once_seen = true;
             }
+            Long("encrypt") => {
+                if encrypt_seen {
+                    return Err(CliError::usage("duplicate option `--encrypt`"));
+                }
+                encrypt = true;
+                encrypt_seen = true;
+            }
             Long("server") => {
                 reject_duplicate(&server, "--server")?;
                 server = Some(
@@ -302,6 +338,7 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
             expiry.unwrap_or(Expiry::OneDay)
         },
         once,
+        encrypt,
         server,
         json,
         help,
@@ -428,18 +465,18 @@ struct PutJson<'a> {
     expires_at: &'a str,
 }
 
-fn print_created(created: &CreatePasteResponse, json: bool) -> Result<(), CliError> {
+fn print_created(created: &CreatePasteResponse, url: &str, json: bool) -> Result<(), CliError> {
     if json {
         let output = serde_json::to_string(&PutJson {
             version: 1,
             slug: &created.slug,
-            url: &created.url,
+            url,
             expires_at: &created.expires_at,
         })
         .map_err(|_| CliError::runtime("failed to encode JSON output"))?;
         println!("{output}");
     } else {
-        println!("{}", created.url);
+        println!("{url}");
     }
     Ok(())
 }

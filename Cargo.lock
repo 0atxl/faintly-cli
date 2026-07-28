@@ -41,6 +41,7 @@ dependencies = [
  "ctr",
  "ghash",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1347,6 +1348,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "base64",
+ "getrandom 0.4.3",
  "lexopt",
  "serde",
  "serde_json",

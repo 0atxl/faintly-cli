@@ -51,6 +51,21 @@ output without adding a newline. `--raw` uses the backend plaintext endpoint.
 A normal `get` never consumes a burn-after-read paste; use the separate
 `consume` command when that phase is implemented.
 
+## Client-side encryption
+
+Add `--encrypt` when creating sensitive text:
+
+```text
+printf 'sensitive text\n' | 0xbin put --encrypt
+```
+
+The CLI encrypts the title, language, and content locally with AES-256-GCM.
+The server receives only a ciphertext envelope; the generated key is appended
+to the returned sharing URL after `#`. Keep that complete URL secret. Retrieve
+an encrypted paste with its complete URL so the CLI can decrypt it locally.
+Missing, malformed, wrong, or corrupted keys and ciphertext all report the
+same generic decryption failure.
+
 ## Development
 
 The project uses stable Rust with the 2024 edition.
