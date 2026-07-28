@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: macos-13
+            target: x86_64-apple-darwin
+            archive: tar.gz
+          - os: macos-14
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo test --target ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/0xbin dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
+          cp LICENSE README.md dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
+          tar -C dist -czf dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}.tar.gz 0xbin-${{ github.ref_name }}-${{ matrix.target }}
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}
+          Copy-Item target/${{ matrix.target }}/release/0xbin.exe dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
+          Copy-Item LICENSE, README.md dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
+          Compress-Archive -Path dist/0xbin-${{ github.ref_name }}-${{ matrix.target }} -DestinationPath dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 0xbin-${{ matrix.target }}
+          path: dist/*.${{ matrix.archive }}
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: sha256sum dist/* > dist/SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*

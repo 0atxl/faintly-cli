@@ -108,6 +108,16 @@ in human-readable diagnostics when available.
 
 The project uses stable Rust with the 2024 edition.
 
+## Install
+
+Use a release archive for your platform and verify its published SHA-256
+checksum before placing `0xbin` on your `PATH`. Developers can build from a
+clean checkout with `cargo build --release`; the binary is
+`target/release/0xbin` (`0xbin.exe` on Windows).
+
+Release validation and the pinned 0xbin server contract revision are recorded
+in [docs/RELEASE.md](docs/RELEASE.md).
+
 ```text
 cargo fmt --check
 cargo check
