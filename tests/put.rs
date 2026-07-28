@@ -246,7 +246,7 @@ fn rejects_invalid_content_and_metadata_before_upload() {
         ),
     ] {
         let output = run(&args, stdin);
-        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(stderr.contains(expected), "{stderr}");
@@ -258,7 +258,7 @@ fn rejects_invalid_content_and_metadata_before_upload() {
 fn rejects_non_utf8_content_before_upload() {
     let output = run(&["put"], &[0xff]);
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
@@ -278,8 +278,21 @@ fn rejects_duplicate_and_conflicting_options() {
     ] {
         let output = run(args, b"");
         assert_eq!(output.status.code(), Some(2), "{output:?}");
-        assert!(output.stdout.is_empty());
-        let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains(expected), "{stderr}");
+        if args.contains(&"--json") {
+            assert!(output.stderr.is_empty());
+            let error: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(error["version"], 1);
+            assert_eq!(error["error"]["code"], "usage");
+            assert!(
+                error["error"]["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains(expected)
+            );
+        } else {
+            assert!(output.stdout.is_empty());
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert!(stderr.contains(expected), "{stderr}");
+        }
     }
 }

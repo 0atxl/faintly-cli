@@ -22,6 +22,8 @@ use zeroxbin_cli::{
 const HELP: &str = "\
 0xbin — a lightweight command-line client for 0xbin
 
+Plaintext pastes are unlisted, not private. Use --encrypt for sensitive text.
+
 Usage:
   0xbin put [FILE|-] [OPTIONS]
   0xbin get <SLUG|URL>
@@ -40,6 +42,7 @@ Put options:
 Get options:
   --raw                Use the plaintext raw endpoint
   --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --json               Emit stable versioned JSON
 ";
 
 const PUT_HELP: &str = "\
@@ -60,6 +63,7 @@ Options:
 Consume options:
   --yes                Confirm destruction without an interactive prompt
   --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --json               Emit stable versioned JSON
 ";
 
 const GET_HELP: &str = "\
@@ -71,6 +75,7 @@ burn-after-read paste.
 Options:
   --raw                Use the plaintext raw endpoint
   --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
 
@@ -86,21 +91,34 @@ verified. A wrong or missing key cannot be retried.
 Options:
   --yes                Confirm destruction without an interactive prompt
   --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
 
 fn main() -> ExitCode {
-    match run() {
+    let arguments = std::env::args_os().collect::<Vec<_>>();
+    let json = arguments
+        .iter()
+        .skip(1)
+        .any(|argument| argument == OsStr::new("--json"));
+    match run(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("0xbin: {}", error.message);
+            if json {
+                print_error_json(&error);
+            } else {
+                eprintln!("0xbin: {}", error.message);
+                if let Some(request_id) = &error.request_id {
+                    eprintln!("0xbin: request ID: {request_id}");
+                }
+            }
             ExitCode::from(error.exit_code)
         }
     }
 }
 
-fn run() -> Result<(), CliError> {
-    let mut arguments = std::env::args_os();
+fn run(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
+    let mut arguments = arguments.into_iter();
     let _program = arguments.next();
     let command = arguments.next();
 
@@ -140,7 +158,7 @@ fn put(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
         .encrypt
         .then(|| encrypt_payload(&payload))
         .transpose()
-        .map_err(|error| CliError::runtime(error.to_string()))?;
+        .map_err(|error| CliError::internal(error.to_string()))?;
     let request = match &encrypted {
         Some(encrypted) => {
             CreatePasteRequest::encrypted(encrypted.envelope.clone(), options.expiry, options.once)
@@ -149,17 +167,15 @@ fn put(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
     };
     request
         .validate()
-        .map_err(|error| CliError::runtime(error.to_string()))?;
+        .map_err(|error| CliError::validation(error.to_string()))?;
 
     let origin = Url::parse(&options.server).map_err(|_| CliError::usage("invalid server URL"))?;
     let client = ApiClient::new(origin).map_err(|error| CliError::usage(client_message(&error)))?;
-    let created = client
-        .create(&request)
-        .map_err(|error| CliError::runtime(client_message(&error)))?;
+    let created = client.create(&request).map_err(client_error)?;
 
     let url = match encrypted {
         Some(encrypted) => with_key_fragment(&created.url, encrypted.key())
-            .map_err(|error| CliError::runtime(error.to_string()))?,
+            .map_err(|error| CliError::internal(error.to_string()))?,
         None => created.url.clone(),
     };
     print_created(&created, &url, options.json)
@@ -179,7 +195,7 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
             .expect("parse_get requires a target unless help was requested"),
     )
     .map_err(|error| match error {
-        TargetError::InvalidFragmentKey => CliError::runtime(DecryptionError.to_string()),
+        TargetError::InvalidFragmentKey => CliError::decryption(DecryptionError.to_string()),
         TargetError::InvalidTarget => CliError::usage(error.to_string()),
     })?;
     let client = match resolve_server_override(options.server)? {
@@ -192,17 +208,19 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
     };
 
     if options.raw {
-        let content = client
-            .raw(target.slug())
-            .map_err(|error| CliError::runtime(client_message(&error)))?;
-        return write_content(content.as_bytes());
+        let content = client.raw(target.slug()).map_err(client_error)?;
+        return print_paste(
+            &target,
+            PlaintextPayload::new("", "", content),
+            false,
+            false,
+            true,
+            options.json,
+        );
     }
 
-    match client
-        .retrieve(target.slug())
-        .map_err(|error| CliError::runtime(client_message(&error)))?
-    {
-        GetPasteResponse::Burn(_) => Err(CliError::runtime(
+    match client.retrieve(target.slug()).map_err(client_error)? {
+        GetPasteResponse::Burn(_) => Err(CliError::validation(
             "this is a burn-after-read paste; use `0xbin consume` to reveal it deliberately",
         )),
         GetPasteResponse::Paste(paste) if paste.is_encrypted => {
@@ -210,14 +228,14 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
                 .envelope
                 .expect("validated encrypted responses contain an envelope");
             let payload = decrypt_payload(&envelope, target.fragment_key().unwrap_or(""))
-                .map_err(|error| CliError::runtime(error.to_string()))?;
-            write_content(payload.content.as_bytes())
+                .map_err(|error| CliError::decryption(error.to_string()))?;
+            print_paste(&target, payload, true, false, false, options.json)
         }
         GetPasteResponse::Paste(paste) => {
             let payload = paste
                 .payload
                 .expect("validated plaintext responses contain a payload");
-            write_content(payload.content.as_bytes())
+            print_paste(&target, payload, false, false, false, options.json)
         }
     }
 }
@@ -237,13 +255,11 @@ fn consume(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError
 
     let target = parse_target(options.target.as_deref().expect("target is required"))?;
     let client = client_for_target(&target, options.server)?;
-    let confirmation = client
-        .retrieve(target.slug())
-        .map_err(|error| CliError::runtime(client_message(&error)))?;
+    let confirmation = client.retrieve(target.slug()).map_err(client_error)?;
     let encrypted = match confirmation {
         GetPasteResponse::Burn(confirmation) => confirmation.is_encrypted,
         GetPasteResponse::Paste(_) => {
-            return Err(CliError::runtime(
+            return Err(CliError::validation(
                 "this paste is not burn-after-read and cannot be consumed",
             ));
         }
@@ -261,24 +277,22 @@ fn consume(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError
         return Ok(());
     }
 
-    let paste = client
-        .consume(target.slug())
-        .map_err(|error| CliError::runtime(client_message(&error)))?;
+    let paste = client.consume(target.slug()).map_err(client_error)?;
     if !paste.burn_after_read {
-        return Err(CliError::runtime("invalid response from 0xbin"));
+        return Err(CliError::service("invalid response from 0xbin"));
     }
     if paste.is_encrypted {
         let envelope = paste
             .envelope
             .expect("validated encrypted responses contain an envelope");
         let payload = decrypt_payload(&envelope, target.fragment_key().unwrap_or(""))
-            .map_err(|error| CliError::runtime(error.to_string()))?;
-        write_content(payload.content.as_bytes())
+            .map_err(|error| CliError::decryption(error.to_string()))?;
+        print_paste(&target, payload, true, true, false, options.json)
     } else {
         let payload = paste
             .payload
             .expect("validated plaintext responses contain a payload");
-        write_content(payload.content.as_bytes())
+        print_paste(&target, payload, false, true, false, options.json)
     }
 }
 
@@ -310,6 +324,7 @@ struct GetOptions {
     target: Option<String>,
     raw: bool,
     server: Option<String>,
+    json: bool,
     help: bool,
 }
 
@@ -317,6 +332,7 @@ struct ConsumeOptions {
     target: Option<String>,
     yes: bool,
     server: Option<String>,
+    json: bool,
     help: bool,
 }
 
@@ -446,6 +462,8 @@ fn parse_get(arguments: impl IntoIterator<Item = OsString>) -> Result<GetOptions
     let mut raw = false;
     let mut raw_seen = false;
     let mut server = None;
+    let mut json = false;
+    let mut json_seen = false;
     let mut help = false;
 
     while let Some(argument) = parser
@@ -470,6 +488,13 @@ fn parse_get(arguments: impl IntoIterator<Item = OsString>) -> Result<GetOptions
                         .map_err(|error| CliError::usage(error.to_string()))?,
                 );
             }
+            Long("json") => {
+                if json_seen {
+                    return Err(CliError::usage("duplicate option `--json`"));
+                }
+                json = true;
+                json_seen = true;
+            }
             Short('h') | Long("help") => help = true,
             Value(value) => {
                 if target.is_some() {
@@ -493,6 +518,7 @@ fn parse_get(arguments: impl IntoIterator<Item = OsString>) -> Result<GetOptions
         target,
         raw,
         server,
+        json,
         help,
     })
 }
@@ -505,6 +531,8 @@ fn parse_consume(
     let mut yes = false;
     let mut yes_seen = false;
     let mut server = None;
+    let mut json = false;
+    let mut json_seen = false;
     let mut help = false;
 
     while let Some(argument) = parser
@@ -529,6 +557,13 @@ fn parse_consume(
                         .map_err(|error| CliError::usage(error.to_string()))?,
                 );
             }
+            Long("json") => {
+                if json_seen {
+                    return Err(CliError::usage("duplicate option `--json`"));
+                }
+                json = true;
+                json_seen = true;
+            }
             Short('h') | Long("help") => help = true,
             Value(value) => {
                 if target.is_some() {
@@ -552,13 +587,14 @@ fn parse_consume(
         target,
         yes,
         server,
+        json,
         help,
     })
 }
 
 fn parse_target(value: &str) -> Result<Target, CliError> {
     Target::parse(value).map_err(|error| match error {
-        TargetError::InvalidFragmentKey => CliError::runtime(DecryptionError.to_string()),
+        TargetError::InvalidFragmentKey => CliError::decryption(DecryptionError.to_string()),
         TargetError::InvalidTarget => CliError::usage(error.to_string()),
     })
 }
@@ -605,7 +641,7 @@ fn read_input(path: Option<&Path>) -> Result<String, CliError> {
             read_bounded(file)?
         }
     };
-    String::from_utf8(bytes).map_err(|_| CliError::runtime("input is not valid UTF-8"))
+    String::from_utf8(bytes).map_err(|_| CliError::validation("input is not valid UTF-8"))
 }
 
 fn read_bounded(reader: impl Read) -> Result<Vec<u8>, CliError> {
@@ -613,9 +649,9 @@ fn read_bounded(reader: impl Read) -> Result<Vec<u8>, CliError> {
     reader
         .take((MAX_CONTENT_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
-        .map_err(|error| CliError::runtime(format!("failed to read input: {error}")))?;
+        .map_err(|error| CliError::internal(format!("failed to read input: {error}")))?;
     if bytes.len() > MAX_CONTENT_BYTES {
-        return Err(CliError::runtime(format!(
+        return Err(CliError::validation(format!(
             "paste content is {} bytes; maximum is {MAX_CONTENT_BYTES}",
             bytes.len()
         )));
@@ -646,7 +682,7 @@ fn print_created(created: &CreatePasteResponse, url: &str, json: bool) -> Result
             url,
             expires_at: &created.expires_at,
         })
-        .map_err(|_| CliError::runtime("failed to encode JSON output"))?;
+        .map_err(|_| CliError::internal("failed to encode JSON output"))?;
         println!("{output}");
     } else {
         println!("{url}");
@@ -654,27 +690,171 @@ fn print_created(created: &CreatePasteResponse, url: &str, json: bool) -> Result
     Ok(())
 }
 
+#[derive(Serialize)]
+struct PasteJson<'a> {
+    version: u8,
+    slug: &'a str,
+    content: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<&'a str>,
+    encrypted: bool,
+    consumed: bool,
+    raw: bool,
+}
+
+fn print_paste(
+    target: &Target,
+    payload: PlaintextPayload,
+    encrypted: bool,
+    consumed: bool,
+    raw: bool,
+    json: bool,
+) -> Result<(), CliError> {
+    if json {
+        let output = serde_json::to_string(&PasteJson {
+            version: 1,
+            slug: target.slug(),
+            content: &payload.content,
+            title: (!raw).then_some(payload.title.as_str()),
+            language: (!raw).then_some(payload.language.as_str()),
+            encrypted,
+            consumed,
+            raw,
+        })
+        .map_err(|_| CliError::internal("failed to encode JSON output"))?;
+        println!("{output}");
+        Ok(())
+    } else {
+        write_content(payload.content.as_bytes())
+    }
+}
+
+#[derive(Serialize)]
+struct ErrorJson<'a> {
+    version: u8,
+    error: ErrorBody<'a>,
+}
+
+#[derive(Serialize)]
+struct ErrorBody<'a> {
+    code: ErrorKind,
+    message: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    request_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retry_after_seconds: Option<u64>,
+}
+
+fn print_error_json(error: &CliError) {
+    let output = serde_json::to_string(&ErrorJson {
+        version: 1,
+        error: ErrorBody {
+            code: error.kind,
+            message: &error.message,
+            request_id: error.request_id.as_deref(),
+            retry_after_seconds: error.retry_after_seconds,
+        },
+    })
+    .expect("the CLI error JSON schema is serializable");
+    println!("{output}");
+}
+
+fn client_error(error: ClientError) -> CliError {
+    match error {
+        ClientError::Validation(error) => CliError::validation(error.to_string()),
+        ClientError::Timeout | ClientError::Transport => CliError::network(error.to_string()),
+        ClientError::Api(failure) => {
+            let mut cli_error = match failure.status {
+                400 | 413 => CliError::validation("0xbin rejected the request"),
+                404 => CliError::not_found("paste not found"),
+                429 => CliError::rate_limited("0xbin rate limit exceeded"),
+                500..=599 => CliError::service("0xbin service is unavailable"),
+                _ => CliError::service("0xbin API request failed"),
+            };
+            cli_error.request_id = Some(failure.request_id);
+            cli_error.retry_after_seconds = failure.retry_after_seconds;
+            cli_error
+        }
+        ClientError::InvalidServer | ClientError::InvalidSlug => CliError::usage(error.to_string()),
+        ClientError::Redirect(_)
+        | ClientError::UnexpectedStatus(_)
+        | ClientError::UnexpectedContentType { .. }
+        | ClientError::ResponseTooLarge { .. }
+        | ClientError::InvalidResponse => CliError::service(error.to_string()),
+    }
+}
+
 fn client_message(error: &ClientError) -> String {
     error.to_string()
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ErrorKind {
+    Usage,
+    Validation,
+    NotFound,
+    RateLimited,
+    Network,
+    Decryption,
+    Service,
+    Internal,
 }
 
 struct CliError {
     message: String,
     exit_code: u8,
+    kind: ErrorKind,
+    request_id: Option<String>,
+    retry_after_seconds: Option<u64>,
 }
 
 impl CliError {
     fn usage(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            exit_code: 2,
-        }
+        Self::new(message, ErrorKind::Usage, 2)
+    }
+
+    fn validation(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::Validation, 3)
+    }
+
+    fn not_found(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::NotFound, 4)
+    }
+
+    fn rate_limited(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::RateLimited, 5)
+    }
+
+    fn network(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::Network, 6)
+    }
+
+    fn decryption(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::Decryption, 7)
+    }
+
+    fn service(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::Service, 8)
+    }
+
+    fn internal(message: impl Into<String>) -> Self {
+        Self::new(message, ErrorKind::Internal, 1)
     }
 
     fn runtime(message: impl Into<String>) -> Self {
+        Self::internal(message)
+    }
+
+    fn new(message: impl Into<String>, kind: ErrorKind, exit_code: u8) -> Self {
         Self {
             message: message.into(),
-            exit_code: 1,
+            exit_code,
+            kind,
+            request_id: None,
+            retry_after_seconds: None,
         }
     }
 }

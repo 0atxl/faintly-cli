@@ -5,6 +5,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+use serde_json::Value;
 use zeroxbin_cli::{
     model::{Algorithm, CRYPTO_VERSION, CiphertextEnvelope},
     target::Target,
@@ -158,6 +159,30 @@ fn consumes_a_plaintext_burn_paste_with_one_get_and_one_post() {
 }
 
 #[test]
+fn consume_json_marks_the_paste_as_consumed() {
+    let server = TestServer::spawn(vec![
+        burn_metadata(false),
+        json(200, plaintext_paste("revealed once")),
+    ]);
+    let output = run(&[
+        "consume",
+        SLUG,
+        "--yes",
+        "--json",
+        "--server",
+        &server.origin,
+    ]);
+
+    assert!(output.status.success(), "{output:?}");
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(result["version"], 1);
+    assert_eq!(result["content"], "revealed once");
+    assert_eq!(result["consumed"], true);
+    assert_eq!(result["raw"], false);
+    assert_eq!(server.finish().len(), 2);
+}
+
+#[test]
 fn encrypted_consume_warns_and_decrypts_after_the_single_post() {
     let server = TestServer::spawn(vec![
         burn_metadata(true),
@@ -206,7 +231,7 @@ fn wrong_encrypted_key_still_posts_once_then_fails_generically() {
     let target = format!("{}{SLUG}#{wrong_key}", server.origin);
     let output = run(&["consume", &target, "--yes"]);
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(7), "{output:?}");
     assert!(output.stdout.is_empty());
     assert!(
         String::from_utf8(output.stderr)
@@ -230,7 +255,7 @@ fn normal_pastes_are_not_consumed() {
     let server = TestServer::spawn(vec![json(200, plaintext_paste("must not print"))]);
     let output = run(&["consume", SLUG, "--yes", "--server", &server.origin]);
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(output.stdout.is_empty());
     assert!(
         String::from_utf8(output.stderr)
@@ -255,11 +280,11 @@ fn subsequent_not_found_after_preflight_is_generic() {
     ]);
     let output = run(&["consume", SLUG, "--yes", "--server", &server.origin]);
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(4), "{output:?}");
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: this burn-after-read paste will be destroyed after reveal\n0xbin: 0xbin API request failed\n"
+        "0xbin: this burn-after-read paste will be destroyed after reveal\n0xbin: paste not found\n0xbin: request ID: request-404\n"
     );
     assert_eq!(server.finish().len(), 2);
 }

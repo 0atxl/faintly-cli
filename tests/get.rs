@@ -135,6 +135,29 @@ fn gets_a_complete_url_and_preserves_content_exactly() {
 }
 
 #[test]
+fn get_json_is_versioned_and_contains_paste_data() {
+    let server = TestServer::spawn(paste_response("structured content"));
+    let output = run(&["get", SLUG, "--json", "--server", &server.origin], None);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
+        serde_json::json!({
+            "version": 1,
+            "slug": SLUG,
+            "content": "structured content",
+            "title": "",
+            "language": "text",
+            "encrypted": false,
+            "consumed": false,
+            "raw": false
+        })
+    );
+    assert_eq!(server.finish().method, "GET");
+}
+
+#[test]
 fn raw_uses_the_raw_endpoint_and_oxbin_url_for_a_bare_slug() {
     let server = TestServer::spawn(ResponseSpec {
         status: 200,
@@ -163,7 +186,7 @@ fn get_refuses_burn_pastes_without_consuming() {
         Some("not a valid URL"),
     );
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("burn-after-read"), "{stderr}");
@@ -190,11 +213,43 @@ fn preserves_generic_not_found_failures() {
     });
     let output = run(&["get", SLUG, "--server", &server.origin], None);
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(4), "{output:?}");
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: 0xbin API request failed\n"
+        "0xbin: paste not found\n0xbin: request ID: request-404\n"
+    );
+    assert_eq!(server.finish().method, "GET");
+}
+
+#[test]
+fn json_errors_are_versioned_and_include_the_safe_request_id() {
+    let server = TestServer::spawn(ResponseSpec {
+        status: 404,
+        content_type: "application/json",
+        body: serde_json::to_vec(&serde_json::json!({
+            "error": {
+                "code": "not_found",
+                "message": "Not found",
+                "request_id": "request-json-404"
+            }
+        }))
+        .unwrap(),
+    });
+    let output = run(&["get", SLUG, "--json", "--server", &server.origin], None);
+
+    assert_eq!(output.status.code(), Some(4), "{output:?}");
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
+        serde_json::json!({
+            "version": 1,
+            "error": {
+                "code": "not_found",
+                "message": "paste not found",
+                "request_id": "request-json-404"
+            }
+        })
     );
     assert_eq!(server.finish().method, "GET");
 }

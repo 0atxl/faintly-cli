@@ -78,6 +78,32 @@ an encrypted paste with its complete URL so the CLI can decrypt it locally.
 Missing, malformed, wrong, or corrupted keys and ciphertext all report the
 same generic decryption failure.
 
+## Script contract
+
+Pass `--json` to `put`, `get`, or `consume` for one versioned JSON object on
+standard output. Successful `get` and `consume` objects contain `version`,
+`slug`, `content`, `encrypted`, `consumed`, and `raw`; non-raw results also
+contain `title` and `language`. `put` continues to return its versioned
+content-free creation result. JSON errors have the shape
+`{"version":1,"error":{"code":"…","message":"…"}}` and include a
+server `request_id` or `retry_after_seconds` only when safely available.
+
+Without `--json`, paste content and successful command results go to standard
+output and diagnostics go to standard error. Server request IDs are included
+in human-readable diagnostics when available.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Internal CLI failure |
+| 2 | Usage error |
+| 3 | Validation failure |
+| 4 | Generic not found |
+| 5 | Rate limited |
+| 6 | Network or timeout failure |
+| 7 | Decryption failure |
+| 8 | Service or protocol failure |
+
 ## Development
 
 The project uses stable Rust with the 2024 edition.

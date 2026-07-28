@@ -215,7 +215,7 @@ fn encrypted_get_reports_all_key_failures_generically() {
     let target = format!("{}{SLUG}#{wrong_key}", server.origin);
     let output = run(&["get", &target], b"");
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(7), "{output:?}");
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
@@ -234,7 +234,7 @@ fn malformed_fragment_keys_report_the_same_generic_decryption_failure() {
         b"",
     );
 
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(7), "{output:?}");
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
