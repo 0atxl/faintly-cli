@@ -115,6 +115,16 @@ checksum before placing `0xbin` on your `PATH`. Developers can build from a
 clean checkout with `cargo build --release`; the binary is
 `target/release/0xbin` (`0xbin.exe` on Windows).
 
+After the crate is published to crates.io, Rust users can install it with:
+
+```text
+cargo install zeroxbin-cli
+```
+
+An AUR packaging template is maintained in
+[`packaging/aur`](packaging/aur). It must be updated with the checksum for a
+matching GitHub release before it is submitted to the AUR.
+
 Release validation and the pinned 0xbin server contract revision are recorded
 in [docs/RELEASE.md](docs/RELEASE.md).
 

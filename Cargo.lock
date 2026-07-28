@@ -1343,8 +1343,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "zeroxbin_cli"
-version = "0.1.0"
+name = "zeroxbin-cli"
+version = "0.1.2"
 dependencies = [
  "aes-gcm",
  "base64",
