@@ -30,8 +30,8 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-          - os: macos-13
-          - os: macos-14
+          - os: macos-15-intel
+          - os: macos-15
           - os: windows-latest
     runs-on: ${{ matrix.os }}
     steps:
@@ -41,18 +41,9 @@ jobs:
       - run: cargo build --release
 
   linux-aarch64:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - uses: uraimo/run-on-arch-action@v2
-        with:
-          arch: aarch64
-          distro: ubuntu22.04
-          install: |
-            apt-get update -y
-            apt-get install -y curl build-essential
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          run: |
-            . "$HOME/.cargo/env"
-            cargo test
-            cargo build --release
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo build --release
