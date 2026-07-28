@@ -1,7 +1,7 @@
 use std::{
     ffi::{OsStr, OsString},
     fs::File,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -11,7 +11,11 @@ use serde::Serialize;
 use url::Url;
 use zeroxbin_cli::{
     api::{ApiClient, ClientError, DEFAULT_SERVER_URL},
-    model::{CreatePasteRequest, CreatePasteResponse, Expiry, MAX_CONTENT_BYTES, PlaintextPayload},
+    model::{
+        CreatePasteRequest, CreatePasteResponse, Expiry, GetPasteResponse, MAX_CONTENT_BYTES,
+        PlaintextPayload,
+    },
+    target::Target,
 };
 
 const HELP: &str = "\
@@ -30,6 +34,10 @@ Put options:
   --once               Burn after one deliberate read; unopened expiry is 72h
   --server <URL>       Override OXBIN_URL and https://0xbin.app
   --json               Emit stable versioned JSON
+
+Get options:
+  --raw                Use the plaintext raw endpoint
+  --server <URL>       Override OXBIN_URL and the sharing-URL origin
 ";
 
 const PUT_HELP: &str = "\
@@ -44,6 +52,18 @@ Options:
   --once               Burn after one deliberate read; unopened expiry is 72h
   --server <URL>       Override OXBIN_URL and https://0xbin.app
   --json               Emit stable versioned JSON
+  -h, --help           Show this help
+";
+
+const GET_HELP: &str = "\
+Usage: 0xbin get <SLUG|URL> [OPTIONS]
+
+Writes paste content exactly to standard output. A normal get never consumes a
+burn-after-read paste.
+
+Options:
+  --raw                Use the plaintext raw endpoint
+  --server <URL>       Override OXBIN_URL and the sharing-URL origin
   -h, --help           Show this help
 ";
 
@@ -76,12 +96,11 @@ fn run() -> Result<(), CliError> {
             Ok(())
         }
         Some(command) if command == "put" => put(arguments),
-        Some(command) if matches!(command.to_str(), Some("get" | "consume")) => {
-            Err(CliError::usage(format!(
-                "command `{}` is not implemented yet",
-                command.display()
-            )))
-        }
+        Some(command) if command == "get" => get(arguments),
+        Some(command) if command == "consume" => Err(CliError::usage(format!(
+            "command `{}` is not implemented yet",
+            command.display()
+        ))),
         Some(command) => Err(CliError::usage(format!(
             "unknown command `{}`",
             command.display()
@@ -112,6 +131,55 @@ fn put(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
     print_created(&created, options.json)
 }
 
+fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
+    let options = parse_get(arguments)?;
+    if options.help {
+        print!("{GET_HELP}");
+        return Ok(());
+    }
+
+    let target = Target::parse(
+        options
+            .target
+            .as_deref()
+            .expect("parse_get requires a target unless help was requested"),
+    )
+    .map_err(|error| CliError::usage(error.to_string()))?;
+    let client = match resolve_server_override(options.server)? {
+        Some(server) => {
+            let origin = Url::parse(&server).map_err(|_| CliError::usage("invalid server URL"))?;
+            ApiClient::new(origin).map_err(|error| CliError::usage(client_message(&error)))?
+        }
+        None => ApiClient::for_target(&target)
+            .map_err(|error| CliError::usage(client_message(&error)))?,
+    };
+
+    if options.raw {
+        let content = client
+            .raw(target.slug())
+            .map_err(|error| CliError::runtime(client_message(&error)))?;
+        return write_content(content.as_bytes());
+    }
+
+    match client
+        .retrieve(target.slug())
+        .map_err(|error| CliError::runtime(client_message(&error)))?
+    {
+        GetPasteResponse::Burn(_) => Err(CliError::runtime(
+            "this is a burn-after-read paste; use `0xbin consume` to reveal it deliberately",
+        )),
+        GetPasteResponse::Paste(paste) if paste.is_encrypted => Err(CliError::runtime(
+            "encrypted paste retrieval is not implemented yet",
+        )),
+        GetPasteResponse::Paste(paste) => {
+            let payload = paste
+                .payload
+                .expect("validated plaintext responses contain a payload");
+            write_content(payload.content.as_bytes())
+        }
+    }
+}
+
 struct PutOptions {
     input: Option<PathBuf>,
     title: String,
@@ -120,6 +188,13 @@ struct PutOptions {
     once: bool,
     server: String,
     json: bool,
+    help: bool,
+}
+
+struct GetOptions {
+    target: Option<String>,
+    raw: bool,
+    server: Option<String>,
     help: bool,
 }
 
@@ -215,15 +290,7 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
         ));
     }
 
-    let server = match server {
-        Some(server) => server,
-        None => match std::env::var_os("OXBIN_URL") {
-            Some(server) => server
-                .into_string()
-                .map_err(|_| CliError::usage("OXBIN_URL is not valid UTF-8"))?,
-            None => DEFAULT_SERVER_URL.to_owned(),
-        },
-    };
+    let server = resolve_server_override(server)?.unwrap_or_else(|| DEFAULT_SERVER_URL.to_owned());
 
     Ok(PutOptions {
         input,
@@ -239,6 +306,76 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
         json,
         help,
     })
+}
+
+fn parse_get(arguments: impl IntoIterator<Item = OsString>) -> Result<GetOptions, CliError> {
+    let mut parser = lexopt::Parser::from_args(arguments);
+    let mut target = None;
+    let mut raw = false;
+    let mut raw_seen = false;
+    let mut server = None;
+    let mut help = false;
+
+    while let Some(argument) = parser
+        .next()
+        .map_err(|error| CliError::usage(error.to_string()))?
+    {
+        match argument {
+            Long("raw") => {
+                if raw_seen {
+                    return Err(CliError::usage("duplicate option `--raw`"));
+                }
+                raw = true;
+                raw_seen = true;
+            }
+            Long("server") => {
+                reject_duplicate(&server, "--server")?;
+                server = Some(
+                    parser
+                        .value()
+                        .map_err(|error| CliError::usage(error.to_string()))?
+                        .string()
+                        .map_err(|error| CliError::usage(error.to_string()))?,
+                );
+            }
+            Short('h') | Long("help") => help = true,
+            Value(value) => {
+                if target.is_some() {
+                    return Err(CliError::usage("multiple paste targets"));
+                }
+                target = Some(
+                    value
+                        .string()
+                        .map_err(|error| CliError::usage(error.to_string()))?,
+                );
+            }
+            _ => return Err(CliError::usage(argument.unexpected().to_string())),
+        }
+    }
+
+    if target.is_none() && !help {
+        return Err(CliError::usage("missing paste slug or URL"));
+    }
+
+    Ok(GetOptions {
+        target,
+        raw,
+        server,
+        help,
+    })
+}
+
+fn resolve_server_override(explicit: Option<String>) -> Result<Option<String>, CliError> {
+    match explicit {
+        Some(server) => Ok(Some(server)),
+        None => std::env::var_os("OXBIN_URL")
+            .map(|server| {
+                server
+                    .into_string()
+                    .map_err(|_| CliError::usage("OXBIN_URL is not valid UTF-8"))
+            })
+            .transpose(),
+    }
 }
 
 fn reject_duplicate<T>(value: &Option<T>, option: &str) -> Result<(), CliError> {
@@ -274,6 +411,13 @@ fn read_bounded(reader: impl Read) -> Result<Vec<u8>, CliError> {
         )));
     }
     Ok(bytes)
+}
+
+fn write_content(content: &[u8]) -> Result<(), CliError> {
+    io::stdout()
+        .lock()
+        .write_all(content)
+        .map_err(|error| CliError::runtime(format!("failed to write output: {error}")))
 }
 
 #[derive(Serialize)]

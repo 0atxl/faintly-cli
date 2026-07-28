@@ -36,6 +36,21 @@ line with a stable, content-free result shape:
 {"version":1,"slug":"radiantcolorfulpomeranian","url":"https://0xbin.app/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
 ```
 
+## Plaintext retrieval
+
+Retrieve using either a slug or a complete sharing URL:
+
+```text
+0xbin get radiantcolorfulpomeranian
+0xbin get https://0xbin.app/radiantcolorfulpomeranian
+0xbin get radiantcolorfulpomeranian --raw
+```
+
+Both normal and raw retrieval write the paste content exactly to standard
+output without adding a newline. `--raw` uses the backend plaintext endpoint.
+A normal `get` never consumes a burn-after-read paste; use the separate
+`consume` command when that phase is implemented.
+
 ## Development
 
 The project uses stable Rust with the 2024 edition.
