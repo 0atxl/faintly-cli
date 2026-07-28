@@ -49,7 +49,19 @@ Retrieve using either a slug or a complete sharing URL:
 Both normal and raw retrieval write the paste content exactly to standard
 output without adding a newline. `--raw` uses the backend plaintext endpoint.
 A normal `get` never consumes a burn-after-read paste; use the separate
-`consume` command when that phase is implemented.
+`consume` command to reveal one deliberately.
+
+## Burn-after-read consumption
+
+```text
+0xbin consume <SLUG|URL>
+```
+
+The command fetches only burn metadata, warns that the paste will be destroyed,
+then asks for confirmation in an interactive terminal. Scripts must pass
+`--yes`. For encrypted burn pastes, the server destroys the ciphertext before
+the CLI can verify the fragment key, so a wrong or missing key cannot be
+retried.
 
 ## Client-side encryption
 

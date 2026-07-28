@@ -1,7 +1,7 @@
 use std::{
     ffi::{OsStr, OsString},
     fs::File,
-    io::{self, Read, Write},
+    io::{self, IsTerminal, Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -56,6 +56,10 @@ Options:
   --server <URL>       Override OXBIN_URL and https://0xbin.app
   --json               Emit stable versioned JSON
   -h, --help           Show this help
+
+Consume options:
+  --yes                Confirm destruction without an interactive prompt
+  --server <URL>       Override OXBIN_URL and the sharing-URL origin
 ";
 
 const GET_HELP: &str = "\
@@ -66,6 +70,21 @@ burn-after-read paste.
 
 Options:
   --raw                Use the plaintext raw endpoint
+  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  -h, --help           Show this help
+";
+
+const CONSUME_HELP: &str = "\
+Usage: 0xbin consume <SLUG|URL> [OPTIONS]
+
+Reveals and permanently destroys a burn-after-read paste. In an interactive
+terminal, 0xbin asks for confirmation. Non-interactive use requires --yes.
+
+For encrypted pastes, the server destroys the ciphertext before the key can be
+verified. A wrong or missing key cannot be retried.
+
+Options:
+  --yes                Confirm destruction without an interactive prompt
   --server <URL>       Override OXBIN_URL and the sharing-URL origin
   -h, --help           Show this help
 ";
@@ -100,10 +119,7 @@ fn run() -> Result<(), CliError> {
         }
         Some(command) if command == "put" => put(arguments),
         Some(command) if command == "get" => get(arguments),
-        Some(command) if command == "consume" => Err(CliError::usage(format!(
-            "command `{}` is not implemented yet",
-            command.display()
-        ))),
+        Some(command) if command == "consume" => consume(arguments),
         Some(command) => Err(CliError::usage(format!(
             "unknown command `{}`",
             command.display()
@@ -206,6 +222,78 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
     }
 }
 
+fn consume(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
+    let options = parse_consume(arguments)?;
+    if options.help {
+        print!("{CONSUME_HELP}");
+        return Ok(());
+    }
+
+    if !options.yes && !io::stdin().is_terminal() {
+        return Err(CliError::usage(
+            "non-interactive consumption requires `--yes`",
+        ));
+    }
+
+    let target = parse_target(options.target.as_deref().expect("target is required"))?;
+    let client = client_for_target(&target, options.server)?;
+    let confirmation = client
+        .retrieve(target.slug())
+        .map_err(|error| CliError::runtime(client_message(&error)))?;
+    let encrypted = match confirmation {
+        GetPasteResponse::Burn(confirmation) => confirmation.is_encrypted,
+        GetPasteResponse::Paste(_) => {
+            return Err(CliError::runtime(
+                "this paste is not burn-after-read and cannot be consumed",
+            ));
+        }
+    };
+
+    if encrypted {
+        eprintln!(
+            "0xbin: warning: this encrypted burn-after-read paste will destroy its ciphertext before the key can be verified; a wrong or missing key cannot be retried"
+        );
+    } else {
+        eprintln!("0xbin: this burn-after-read paste will be destroyed after reveal");
+    }
+    if !options.yes && !confirm_consume()? {
+        eprintln!("consumption cancelled");
+        return Ok(());
+    }
+
+    let paste = client
+        .consume(target.slug())
+        .map_err(|error| CliError::runtime(client_message(&error)))?;
+    if !paste.burn_after_read {
+        return Err(CliError::runtime("invalid response from 0xbin"));
+    }
+    if paste.is_encrypted {
+        let envelope = paste
+            .envelope
+            .expect("validated encrypted responses contain an envelope");
+        let payload = decrypt_payload(&envelope, target.fragment_key().unwrap_or(""))
+            .map_err(|error| CliError::runtime(error.to_string()))?;
+        write_content(payload.content.as_bytes())
+    } else {
+        let payload = paste
+            .payload
+            .expect("validated plaintext responses contain a payload");
+        write_content(payload.content.as_bytes())
+    }
+}
+
+fn confirm_consume() -> Result<bool, CliError> {
+    eprint!("Reveal and destroy this paste? [y/N] ");
+    io::stderr()
+        .flush()
+        .map_err(|error| CliError::runtime(format!("failed to write confirmation: {error}")))?;
+    let mut answer = String::new();
+    io::stdin()
+        .read_line(&mut answer)
+        .map_err(|error| CliError::runtime(format!("failed to read confirmation: {error}")))?;
+    Ok(matches!(answer.trim(), "y" | "Y" | "yes" | "YES"))
+}
+
 struct PutOptions {
     input: Option<PathBuf>,
     title: String,
@@ -221,6 +309,13 @@ struct PutOptions {
 struct GetOptions {
     target: Option<String>,
     raw: bool,
+    server: Option<String>,
+    help: bool,
+}
+
+struct ConsumeOptions {
+    target: Option<String>,
+    yes: bool,
     server: Option<String>,
     help: bool,
 }
@@ -400,6 +495,84 @@ fn parse_get(arguments: impl IntoIterator<Item = OsString>) -> Result<GetOptions
         server,
         help,
     })
+}
+
+fn parse_consume(
+    arguments: impl IntoIterator<Item = OsString>,
+) -> Result<ConsumeOptions, CliError> {
+    let mut parser = lexopt::Parser::from_args(arguments);
+    let mut target = None;
+    let mut yes = false;
+    let mut yes_seen = false;
+    let mut server = None;
+    let mut help = false;
+
+    while let Some(argument) = parser
+        .next()
+        .map_err(|error| CliError::usage(error.to_string()))?
+    {
+        match argument {
+            Long("yes") => {
+                if yes_seen {
+                    return Err(CliError::usage("duplicate option `--yes`"));
+                }
+                yes = true;
+                yes_seen = true;
+            }
+            Long("server") => {
+                reject_duplicate(&server, "--server")?;
+                server = Some(
+                    parser
+                        .value()
+                        .map_err(|error| CliError::usage(error.to_string()))?
+                        .string()
+                        .map_err(|error| CliError::usage(error.to_string()))?,
+                );
+            }
+            Short('h') | Long("help") => help = true,
+            Value(value) => {
+                if target.is_some() {
+                    return Err(CliError::usage("multiple paste targets"));
+                }
+                target = Some(
+                    value
+                        .string()
+                        .map_err(|error| CliError::usage(error.to_string()))?,
+                );
+            }
+            _ => return Err(CliError::usage(argument.unexpected().to_string())),
+        }
+    }
+
+    if target.is_none() && !help {
+        return Err(CliError::usage("missing paste slug or URL"));
+    }
+
+    Ok(ConsumeOptions {
+        target,
+        yes,
+        server,
+        help,
+    })
+}
+
+fn parse_target(value: &str) -> Result<Target, CliError> {
+    Target::parse(value).map_err(|error| match error {
+        TargetError::InvalidFragmentKey => CliError::runtime(DecryptionError.to_string()),
+        TargetError::InvalidTarget => CliError::usage(error.to_string()),
+    })
+}
+
+fn client_for_target(target: &Target, server: Option<String>) -> Result<ApiClient, CliError> {
+    match resolve_server_override(server)? {
+        Some(server) => {
+            let origin = Url::parse(&server).map_err(|_| CliError::usage("invalid server URL"))?;
+            ApiClient::new(origin).map_err(|error| CliError::usage(client_message(&error)))
+        }
+        None => {
+            ApiClient::for_target(target).map_err(|error| CliError::usage(client_message(&error)))
+        }
+    }
 }
 
 fn resolve_server_override(explicit: Option<String>) -> Result<Option<String>, CliError> {
