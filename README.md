@@ -16,6 +16,26 @@ The CLI will support plaintext and client-side encrypted pastes, timed expiry,
 and deliberate burn-after-read consumption. Accounts, paste listings, ordinary
 user deletion, file uploads, and administration are outside its scope.
 
+## Plaintext creation
+
+Create a paste from standard input or one local text file:
+
+```text
+printf 'hello\n' | 0xbin put
+0xbin put example.txt --title Example --language rust --expiry 1h
+0xbin put example.txt --once
+```
+
+Creation uses `https://0xbin.app` by default. `--server <URL>` overrides
+`OXBIN_URL` for self-hosted instances and local development.
+
+Human-readable output is only the canonical sharing URL. `--json` emits one
+line with a stable, content-free result shape:
+
+```json
+{"version":1,"slug":"radiantcolorfulpomeranian","url":"https://0xbin.app/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
+```
+
 ## Development
 
 The project uses stable Rust with the 2024 edition.
