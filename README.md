@@ -16,6 +16,28 @@ The CLI supports plaintext and client-side encrypted pastes, timed expiry,
 and deliberate burn-after-read consumption. Accounts, paste listings, ordinary
 user deletion, file uploads, and administration are outside its scope.
 
+## Install
+
+Install [faintly from crates.io](https://crates.io/crates/faintly) with Cargo
+or use the [Arch Linux package](https://aur.archlinux.org/packages/faintly) with an AUR helper.
+
+```sh
+cargo install faintly --locked
+# Alternatively, on Arch Linux
+yay -S faintly
+```
+
+Prebuilt binaries for Linux, macOS and Windows are available on
+[GitHub Releases](https://github.com/0atxl/faintly-cli/releases/latest).
+
+### Migrating from 0xbin
+
+Install `faintly` and update scripts to call it instead of `0xbin`. The old
+Cargo package `zeroxbin-cli` and AUR package `0xbin-cli` do not automatically
+switch commands. For self-hosted instances, transfer your `OXBIN_URL` value
+to `FAINTLY_URL` before using the new command. Without an override,
+uploads go to the public service at `https://faintly.cv`.
+
 ## Plaintext creation
 
 Create a paste from standard input or one local text file:
@@ -104,21 +126,9 @@ in human-readable diagnostics when available.
 | 7 | Decryption failure |
 | 8 | Service or protocol failure |
 
-## Install
-
-Build the `faintly` command from this checkout with stable Rust.
-
-```sh
-cargo install --path . --locked
-```
-
-This source tree uses the new name. [Earlier releases](https://github.com/0atxl/faintly-cli/releases)
-and existing Cargo and AUR installations retain their original command. Update
-scripts to invoke `faintly` after installing this version. For private instances, set
-`FAINTLY_URL` to your own origin before running any command. Older environment
-variable names are ignored. Without an override, uploads go to the public service. See [AUR packaging](packaging/aur) for release details.
-
 ## Development
+
+To install from this checkout, run `cargo install --path . --locked`.
 
 Release checks and the Faintly server contract revision are listed
 in [docs/RELEASE.md](docs/RELEASE.md).
