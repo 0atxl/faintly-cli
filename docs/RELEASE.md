@@ -1,6 +1,6 @@
 # Release checklist
 
-The CLI contract is verified against the 0xbin server contract at commit
+The CLI contract is verified against the Faintly server contract at commit
 `61fc947` (`spec.md` and `docs/openapi.yaml`). Before a release, obtain a clean
 checkout of that exact revision; do not use an unrelated dirty sibling tree as
 release evidence.

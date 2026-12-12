@@ -1,18 +1,18 @@
 # Copy this file to PKGBUILD after the v${pkgver} GitHub release is published,
 # then replace REPLACE_WITH_SHA256SUM with the release archive's SHA-256 value.
-pkgname=0xbin-cli
-pkgver=0.1.2
+pkgname=faintly-cli
+pkgver=REPLACE_WITH_RELEASE_VERSION
 pkgrel=1
-pkgdesc='Fast command-line client for the ephemeral 0xbin paste service'
+pkgdesc='Fast command-line client for the ephemeral Faintly paste service'
 arch=('x86_64')
-url='https://github.com/0atxl/0xbin-cli'
+url='https://github.com/0atxl/faintly-cli'
 license=('MIT')
 depends=('gcc-libs')
-source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/0xbin-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz")
+source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/faintly-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz")
 sha256sums_x86_64=('REPLACE_WITH_SHA256SUM')
 
 package() {
-  local archive_dir="0xbin-v${pkgver}-x86_64-unknown-linux-gnu"
-  install -Dm755 "${archive_dir}/0xbin" "${pkgdir}/usr/bin/0xbin"
+  local archive_dir="faintly-v${pkgver}-x86_64-unknown-linux-gnu"
+  install -Dm755 "${archive_dir}/faintly" "${pkgdir}/usr/bin/faintly"
   install -Dm644 "${archive_dir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

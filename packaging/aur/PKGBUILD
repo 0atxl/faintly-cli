@@ -1,9 +1,9 @@
 pkgname=0xbin-cli
 pkgver=0.1.2
 pkgrel=1
-pkgdesc='Fast command-line client for the ephemeral 0xbin paste service'
+pkgdesc='Fast command-line client for the ephemeral Faintly paste service'
 arch=('x86_64')
-url='https://github.com/0atxl/0xbin-cli'
+url='https://github.com/0atxl/faintly-cli'
 license=('MIT')
 depends=('gcc-libs')
 source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/0xbin-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz")

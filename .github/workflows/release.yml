@@ -37,20 +37,20 @@ jobs:
       - if: runner.os != 'Windows'
         shell: bash
         run: |
-          mkdir -p dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}
-          cp target/${{ matrix.target }}/release/0xbin dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
-          cp LICENSE README.md dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
-          tar -C dist -czf dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}.tar.gz 0xbin-${{ github.ref_name }}-${{ matrix.target }}
+          mkdir -p dist/faintly-${{ github.ref_name }}-${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/faintly dist/faintly-${{ github.ref_name }}-${{ matrix.target }}/
+          cp LICENSE README.md dist/faintly-${{ github.ref_name }}-${{ matrix.target }}/
+          tar -C dist -czf dist/faintly-${{ github.ref_name }}-${{ matrix.target }}.tar.gz faintly-${{ github.ref_name }}-${{ matrix.target }}
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}
-          Copy-Item target/${{ matrix.target }}/release/0xbin.exe dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
-          Copy-Item LICENSE, README.md dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}/
-          Compress-Archive -Path dist/0xbin-${{ github.ref_name }}-${{ matrix.target }} -DestinationPath dist/0xbin-${{ github.ref_name }}-${{ matrix.target }}.zip
+          New-Item -ItemType Directory -Force -Path dist/faintly-${{ github.ref_name }}-${{ matrix.target }}
+          Copy-Item target/${{ matrix.target }}/release/faintly.exe dist/faintly-${{ github.ref_name }}-${{ matrix.target }}/
+          Copy-Item LICENSE, README.md dist/faintly-${{ github.ref_name }}-${{ matrix.target }}/
+          Compress-Archive -Path dist/faintly-${{ github.ref_name }}-${{ matrix.target }} -DestinationPath dist/faintly-${{ github.ref_name }}-${{ matrix.target }}.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: 0xbin-${{ matrix.target }}
+          name: faintly-${{ matrix.target }}
           path: dist/*.${{ matrix.archive }}
 
   publish:
