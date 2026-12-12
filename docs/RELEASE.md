@@ -1,35 +1,12 @@
-# Release checklist
+# Release checks
 
-The CLI contract is verified against the 0xbin server contract at commit
-`61fc947` (`spec.md` and `docs/openapi.yaml`). Before a release, obtain a clean
-checkout of that exact revision; do not use an unrelated dirty sibling tree as
-release evidence.
+Test against the reviewed Faintly service revision
+[`94c18f0`](https://github.com/0atxl/faintly/commit/94c18f0a66c551f8e5f8126cec5e08b0319b6471).
+Use synthetic data for plaintext, encrypted and one-time paste checks.
+Keep content, keys and full sharing URLs out of logs.
 
-Run the complete local gate:
-
-```text
-cargo fmt --check
-cargo check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test
-cargo build --release
-cargo audit
-```
-
-Run the plaintext and encrypted create/get/consume flows against the pinned
-server before publishing. Keep test content and sharing URLs synthetic: test
-logs must not contain real paste content, keys, or encrypted sharing URLs.
-
-The CI workflow verifies Linux x86_64, Linux aarch64, macOS, and Windows release
-builds. A tagged release must publish archives with SHA-256 checksums before it
-is announced.
-
-## Local evidence — 2026-07-29
-
-- RustSec scanned 1,172 advisories against `Cargo.lock` with no findings.
-- Every locked dependency reported an SPDX license expression; none reported
-  `NOASSERTION`.
-- The complete Rust gate passed (format, check, Clippy, 53 tests, and release
-  build).
-- A clean temporary backend worktree at `61fc947` passed CLI plaintext,
-  burn-after-read, and encrypted create/retrieve smoke flows.
+Run the README development checks, `cargo audit` and `cargo publish --dry-run --locked`.
+Verify the hosted HTTPS endpoint and the self-hosted override before publishing.
+The release tag must match the manifest version. Check all platform archives
+and their SHA-256 sums. Publish the `faintly` crate before `faintly-mcp` and
+use the [Arch packaging guide](../packaging/aur/README.md) for the AUR.

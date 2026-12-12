@@ -1,20 +1,20 @@
 [package]
-name = "zeroxbin-cli"
-version = "0.1.2"
+name = "faintly"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.87"
-description = "A fast, lightweight command-line client for 0xbin"
+description = "A fast, lightweight command-line client for Faintly"
 license = "MIT"
-repository = "https://github.com/0atxl/0xbin-cli"
-keywords = ["0xbin", "pastebin", "cli"]
+repository = "https://github.com/0atxl/faintly-cli"
+keywords = ["faintly", "pastebin", "cli"]
 categories = ["command-line-utilities"]
 
 [lib]
-name = "zeroxbin_cli"
+name = "faintly_cli"
 path = "src/lib.rs"
 
 [[bin]]
-name = "0xbin"
+name = "faintly"
 path = "src/main.rs"
 
 [dependencies]

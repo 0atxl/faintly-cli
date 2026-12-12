@@ -1,4 +1,4 @@
-//! HTTP transport for the existing 0xbin API.
+//! HTTP transport for the existing Faintly API.
 
 use std::{fmt, time::Duration};
 
@@ -14,13 +14,13 @@ use crate::{
     target::{Target, is_slug},
 };
 
-/// The public 0xbin service used unless the user selects a self-hosted server.
-pub const DEFAULT_SERVER_URL: &str = "https://0xbin.app";
+/// The public Faintly service used unless the user selects a self-hosted server.
+pub const DEFAULT_SERVER_URL: &str = "https://faintly.cv";
 
-/// The versioned API prefix exposed by the 0xbin backend.
+/// The versioned API prefix exposed by the Faintly backend.
 pub const API_PREFIX: &str = "/api/v1";
 
-pub const USER_AGENT: &str = concat!("0xbin-cli/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("faintly/", env!("CARGO_PKG_VERSION"));
 
 const MAX_JSON_RESPONSE_BYTES: usize = MAX_CONTENT_BYTES * 6 + (16 << 10);
 const MAX_ERROR_RESPONSE_BYTES: usize = 16 << 10;
@@ -272,7 +272,7 @@ pub struct ApiFailure {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ClientError {
-    #[error("invalid 0xbin server URL")]
+    #[error("invalid Faintly server URL")]
     InvalidServer,
     #[error("invalid paste slug")]
     InvalidSlug,
@@ -284,7 +284,7 @@ pub enum ClientError {
     Transport,
     #[error("redirect response was refused (HTTP {0})")]
     Redirect(u16),
-    #[error("0xbin API request failed")]
+    #[error("Faintly API request failed")]
     Api(ApiFailure),
     #[error("unexpected HTTP status {0}")]
     UnexpectedStatus(u16),
@@ -292,7 +292,7 @@ pub enum ClientError {
     UnexpectedContentType { expected: &'static str },
     #[error("response exceeded {maximum} bytes")]
     ResponseTooLarge { maximum: usize },
-    #[error("invalid response from 0xbin")]
+    #[error("invalid response from Faintly")]
     InvalidResponse,
 }
 
@@ -478,7 +478,7 @@ mod tests {
     fn created_response() -> serde_json::Value {
         serde_json::json!({
             "slug": SLUG,
-            "url": format!("https://0xbin.app/{SLUG}"),
+            "url": format!("https://faintly.cv/{SLUG}"),
             "expires_at": "2026-07-29T12:00:00Z"
         })
     }
@@ -660,7 +660,7 @@ mod tests {
     #[test]
     fn rejects_invalid_server_and_slug_before_network_io() {
         assert_eq!(
-            ApiClient::new(Url::parse("https://user@0xbin.app/").unwrap()).unwrap_err(),
+            ApiClient::new(Url::parse("https://user@faintly.cv/").unwrap()).unwrap_err(),
             ClientError::InvalidServer
         );
 

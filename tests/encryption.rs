@@ -5,12 +5,12 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use serde_json::Value;
-use zeroxbin_cli::{
+use faintly_cli::{
     crypto::decrypt_payload,
     model::{Algorithm, CRYPTO_VERSION, CiphertextEnvelope, PlaintextPayload},
     target::Target,
 };
+use serde_json::Value;
 
 const SLUG: &str = "radiantcolorfulpomeranian";
 const FIXED_KEY: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
@@ -99,9 +99,9 @@ fn read_request(stream: &mut TcpStream) -> CapturedRequest {
 }
 
 fn run(args: &[&str], stdin: &[u8]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_0xbin"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_faintly"))
         .args(args)
-        .env_remove("OXBIN_URL")
+        .env_remove("FAINTLY_URL")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -126,7 +126,7 @@ fn encrypted_put_keeps_plaintext_and_key_out_of_the_request() {
         status: 201,
         body: serde_json::to_vec(&serde_json::json!({
             "slug": SLUG,
-            "url": format!("https://0xbin.app/{SLUG}"),
+            "url": format!("https://faintly.cv/{SLUG}"),
             "expires_at": "2026-07-29T12:00:00Z"
         }))
         .unwrap(),
@@ -219,7 +219,7 @@ fn encrypted_get_reports_all_key_failures_generically() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: Unable to decrypt this paste\n"
+        "faintly: Unable to decrypt this paste\n"
     );
     assert_eq!(server.finish().method, "GET");
 }
@@ -229,7 +229,7 @@ fn malformed_fragment_keys_report_the_same_generic_decryption_failure() {
     let output = run(
         &[
             "get",
-            "https://0xbin.app/radiantcolorfulpomeranian#not+base64",
+            "https://faintly.cv/radiantcolorfulpomeranian#not+base64",
         ],
         b"",
     );
@@ -238,7 +238,7 @@ fn malformed_fragment_keys_report_the_same_generic_decryption_failure() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: Unable to decrypt this paste\n"
+        "faintly: Unable to decrypt this paste\n"
     );
 }
 

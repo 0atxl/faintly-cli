@@ -1,21 +1,20 @@
-# 0xbin CLI Repository Guidance
+# Faintly CLI Repository Guidance
 
 ## Purpose
 
-Build a fast, lightweight Rust command-line client for the existing 0xbin
-service in the sibling `../0xbin` repository. The CLI is another frontend for
+Build a fast, lightweight Rust command-line client for the existing Faintly
+service in the sibling `../faintly` repository. The CLI is another frontend for
 the same Go backend and SQLite database. It must not introduce a second
 backend, persistence layer, account system, or incompatible protocol.
 
 Before planning a behavioural change, read the applicable source-of-truth
 documents:
 
-1. `../0xbin/spec.md`
-2. `../0xbin/docs/PRD.md`
-3. `../0xbin/docs/TECHNICAL_DESIGN.md`
-4. `../0xbin/docs/openapi.yaml`
+1. `../faintly/spec.md`
+2. `../faintly/docs/PRD.md`
+3. `../faintly/docs/openapi.yaml`
 
-If they conflict, `../0xbin/spec.md` wins. If CLI requirements would require a
+If they conflict, `../faintly/spec.md` wins. If CLI requirements would require a
 server change, identify that dependency explicitly and change the server
 contract first rather than hiding a forked behaviour in this repository.
 
@@ -24,9 +23,9 @@ contract first rather than hiding a forked behaviour in this repository.
 The initial command surface is:
 
 ```text
-0xbin put [FILE|-]
-0xbin get <SLUG|URL>
-0xbin consume <SLUG|URL>
+faintly put [FILE|-]
+faintly get <SLUG|URL>
+faintly consume <SLUG|URL>
 ```
 
 Creation may accept title, language, `1h`/`24h`/`72h` expiry, burn-after-read,
@@ -39,8 +38,8 @@ permanent pastes, file uploads, administration, interactive TUI screens,
 clipboard dependencies, telemetry, or automatic language detection without an
 explicit scope decision.
 
-The hosted backend is `https://0xbin.app`. Use it by default. A command-line
-server option and `OXBIN_URL` exist only for self-hosted instances and local
+The hosted backend is `https://faintly.cv`. Use it by default. A command-line
+server option and `FAINTLY_URL` exist only for self-hosted instances and local
 development; do not require configuration before the hosted service can be
 used.
 
@@ -139,7 +138,7 @@ src/target.rs     slug and sharing-URL parsing
 tests/            CLI, HTTP, and browser-compatibility tests
 ```
 
-The future 0xbin MCP may depend on this library. Do not add MCP runtime
+Faintly MCP depends on this library. Do not add MCP runtime
 dependencies to the CLI package; create a separate package when that work
 begins.
 
@@ -158,10 +157,10 @@ This file is the durable source for repository-specific behaviour.
   exist. It is not needed for local edits or Git commands.
 - Browser automation is optional for generating or verifying Web Crypto
   compatibility fixtures against the sibling frontend.
-- The planned 0xbin MCP is a separate product interface, not a development
+- Faintly MCP is a separate product interface, not a development
   dependency and not part of the CLI MVP.
 - Do not add filesystem, database, Redis, Kubernetes, or generic scraping MCP
-  servers; they duplicate local capabilities or do not match 0xbin.
+  servers; they duplicate local capabilities or do not match Faintly.
 
 ## Change Workflow
 

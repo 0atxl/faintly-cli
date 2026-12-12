@@ -6,10 +6,7 @@ use std::{
     process::ExitCode,
 };
 
-use lexopt::prelude::*;
-use serde::Serialize;
-use url::Url;
-use zeroxbin_cli::{
+use faintly_cli::{
     api::{ApiClient, ClientError, DEFAULT_SERVER_URL},
     crypto::{DecryptionError, decrypt_payload, encrypt_payload, with_key_fragment},
     model::{
@@ -18,17 +15,20 @@ use zeroxbin_cli::{
     },
     target::{Target, TargetError},
 };
+use lexopt::prelude::*;
+use serde::Serialize;
+use url::Url;
 
 const HELP: &str = "\
-0xbin — a lightweight command-line client for 0xbin
+faintly — a lightweight command-line client for Faintly
 
 Plaintext pastes are unlisted, not private. Use --encrypt for sensitive text.
 
 Usage:
-  0xbin put [FILE|-] [OPTIONS]
-  0xbin get <SLUG|URL>
-  0xbin consume <SLUG|URL>
-  0xbin help
+  faintly put [FILE|-] [OPTIONS]
+  faintly get <SLUG|URL>
+  faintly consume <SLUG|URL>
+  faintly help
 
 Put options:
   --title <TEXT>       Optional title
@@ -36,17 +36,17 @@ Put options:
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
   --encrypt            Encrypt title, language, and content locally
-  --server <URL>       Override OXBIN_URL and https://0xbin.app
+  --server <URL>       Override FAINTLY_URL and https://faintly.cv
   --json               Emit stable versioned JSON
 
 Get options:
   --raw                Use the plaintext raw endpoint
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
 ";
 
 const PUT_HELP: &str = "\
-Usage: 0xbin put [FILE|-] [OPTIONS]
+Usage: faintly put [FILE|-] [OPTIONS]
 
 Reads standard input when FILE is omitted or is `-`.
 
@@ -56,41 +56,41 @@ Options:
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
   --encrypt            Encrypt title, language, and content locally
-  --server <URL>       Override OXBIN_URL and https://0xbin.app
+  --server <URL>       Override FAINTLY_URL and https://faintly.cv
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 
 Consume options:
   --yes                Confirm destruction without an interactive prompt
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
 ";
 
 const GET_HELP: &str = "\
-Usage: 0xbin get <SLUG|URL> [OPTIONS]
+Usage: faintly get <SLUG|URL> [OPTIONS]
 
 Writes paste content exactly to standard output. A normal get never consumes a
 burn-after-read paste.
 
 Options:
   --raw                Use the plaintext raw endpoint
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
 
 const CONSUME_HELP: &str = "\
-Usage: 0xbin consume <SLUG|URL> [OPTIONS]
+Usage: faintly consume <SLUG|URL> [OPTIONS]
 
 Reveals and permanently destroys a burn-after-read paste. In an interactive
-terminal, 0xbin asks for confirmation. Non-interactive use requires --yes.
+terminal, faintly asks for confirmation. Non-interactive use requires --yes.
 
 For encrypted pastes, the server destroys the ciphertext before the key can be
 verified. A wrong or missing key cannot be retried.
 
 Options:
   --yes                Confirm destruction without an interactive prompt
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
@@ -107,9 +107,9 @@ fn main() -> ExitCode {
             if json {
                 print_error_json(&error);
             } else {
-                eprintln!("0xbin: {}", error.message);
+                eprintln!("faintly: {}", error.message);
                 if let Some(request_id) = &error.request_id {
-                    eprintln!("0xbin: request ID: {request_id}");
+                    eprintln!("faintly: request ID: {request_id}");
                 }
             }
             ExitCode::from(error.exit_code)
@@ -132,7 +132,7 @@ fn run(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
             Ok(())
         }
         Some(command) if matches!(command.to_str(), Some("version" | "--version" | "-V")) => {
-            println!("0xbin {}", env!("CARGO_PKG_VERSION"));
+            println!("faintly {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         Some(command) if command == "put" => put(arguments),
@@ -221,7 +221,7 @@ fn get(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError> {
 
     match client.retrieve(target.slug()).map_err(client_error)? {
         GetPasteResponse::Burn(_) => Err(CliError::validation(
-            "this is a burn-after-read paste; use `0xbin consume` to reveal it deliberately",
+            "this is a burn-after-read paste; use `faintly consume` to reveal it deliberately",
         )),
         GetPasteResponse::Paste(paste) if paste.is_encrypted => {
             let envelope = paste
@@ -267,10 +267,10 @@ fn consume(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError
 
     if encrypted {
         eprintln!(
-            "0xbin: warning: this encrypted burn-after-read paste will destroy its ciphertext before the key can be verified; a wrong or missing key cannot be retried"
+            "faintly: warning: this encrypted burn-after-read paste will destroy its ciphertext before the key can be verified; a wrong or missing key cannot be retried"
         );
     } else {
-        eprintln!("0xbin: this burn-after-read paste will be destroyed after reveal");
+        eprintln!("faintly: this burn-after-read paste will be destroyed after reveal");
     }
     if !options.yes && !confirm_consume()? {
         eprintln!("consumption cancelled");
@@ -279,7 +279,7 @@ fn consume(arguments: impl IntoIterator<Item = OsString>) -> Result<(), CliError
 
     let paste = client.consume(target.slug()).map_err(client_error)?;
     if !paste.burn_after_read {
-        return Err(CliError::service("invalid response from 0xbin"));
+        return Err(CliError::service("invalid response from Faintly"));
     }
     if paste.is_encrypted {
         let envelope = paste
@@ -384,9 +384,7 @@ fn parse_put(arguments: impl IntoIterator<Item = OsString>) -> Result<PutOptions
                     .string()
                     .map_err(|error| CliError::usage(error.to_string()))?;
                 expiry = Some(value.parse().map_err(
-                    |error: zeroxbin_cli::model::ValidationError| {
-                        CliError::usage(error.to_string())
-                    },
+                    |error: faintly_cli::model::ValidationError| CliError::usage(error.to_string()),
                 )?);
             }
             Long("once") => {
@@ -614,11 +612,11 @@ fn client_for_target(target: &Target, server: Option<String>) -> Result<ApiClien
 fn resolve_server_override(explicit: Option<String>) -> Result<Option<String>, CliError> {
     match explicit {
         Some(server) => Ok(Some(server)),
-        None => std::env::var_os("OXBIN_URL")
+        None => std::env::var_os("FAINTLY_URL")
             .map(|server| {
                 server
                     .into_string()
-                    .map_err(|_| CliError::usage("OXBIN_URL is not valid UTF-8"))
+                    .map_err(|_| CliError::usage("FAINTLY_URL is not valid UTF-8"))
             })
             .transpose(),
     }
@@ -767,11 +765,11 @@ fn client_error(error: ClientError) -> CliError {
         ClientError::Timeout | ClientError::Transport => CliError::network(error.to_string()),
         ClientError::Api(failure) => {
             let mut cli_error = match failure.status {
-                400 | 413 => CliError::validation("0xbin rejected the request"),
+                400 | 413 => CliError::validation("Faintly rejected the request"),
                 404 => CliError::not_found("paste not found"),
-                429 => CliError::rate_limited("0xbin rate limit exceeded"),
-                500..=599 => CliError::service("0xbin service is unavailable"),
-                _ => CliError::service("0xbin API request failed"),
+                429 => CliError::rate_limited("Faintly rate limit exceeded"),
+                500..=599 => CliError::service("Faintly service is unavailable"),
+                _ => CliError::service("Faintly API request failed"),
             };
             cli_error.request_id = Some(failure.request_id);
             cli_error.retry_after_seconds = failure.retry_after_seconds;

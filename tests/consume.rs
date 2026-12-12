@@ -5,11 +5,11 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use serde_json::Value;
-use zeroxbin_cli::{
+use faintly_cli::{
     model::{Algorithm, CRYPTO_VERSION, CiphertextEnvelope},
     target::Target,
 };
+use serde_json::Value;
 
 const SLUG: &str = "radiantcolorfulpomeranian";
 const FIXED_KEY: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
@@ -86,9 +86,9 @@ fn read_request(stream: &mut TcpStream) -> CapturedRequest {
 }
 
 fn run(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_0xbin"))
+    Command::new(env!("CARGO_BIN_EXE_faintly"))
         .args(args)
-        .env_remove("OXBIN_URL")
+        .env_remove("FAINTLY_URL")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -284,13 +284,13 @@ fn subsequent_not_found_after_preflight_is_generic() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: this burn-after-read paste will be destroyed after reveal\n0xbin: paste not found\n0xbin: request ID: request-404\n"
+        "faintly: this burn-after-read paste will be destroyed after reveal\nfaintly: paste not found\nfaintly: request ID: request-404\n"
     );
     assert_eq!(server.finish().len(), 2);
 }
 
 #[test]
 fn parse_target_does_not_expose_keys_in_test_diagnostics() {
-    let target = Target::parse(&format!("https://0xbin.app/{SLUG}#{FIXED_KEY}")).unwrap();
+    let target = Target::parse(&format!("https://faintly.cv/{SLUG}#{FIXED_KEY}")).unwrap();
     assert!(!format!("{target:?}").contains(FIXED_KEY));
 }

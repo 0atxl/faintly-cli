@@ -1,18 +1,18 @@
-# 0xbin CLI
+# Faintly CLI
 
-`0xbin` is a fast, lightweight command-line client for the existing
-[0xbin](../0xbin) service. It uses the same HTTP API and backend as the web
+`faintly` is a fast, lightweight command-line client for the existing
+[Faintly](https://github.com/0atxl/faintly) service. It uses the same HTTP API and backend as the web
 client; it does not run another server or database.
 
-The planned command surface is intentionally small:
+The CLI provides three commands.
 
 ```text
-0xbin put [FILE|-]
-0xbin get <SLUG|URL>
-0xbin consume <SLUG|URL>
+faintly put [FILE|-]
+faintly get <SLUG|URL>
+faintly consume <SLUG|URL>
 ```
 
-The CLI will support plaintext and client-side encrypted pastes, timed expiry,
+The CLI supports plaintext and client-side encrypted pastes, timed expiry,
 and deliberate burn-after-read consumption. Accounts, paste listings, ordinary
 user deletion, file uploads, and administration are outside its scope.
 
@@ -21,19 +21,19 @@ user deletion, file uploads, and administration are outside its scope.
 Create a paste from standard input or one local text file:
 
 ```text
-printf 'hello\n' | 0xbin put
-0xbin put example.txt --title Example --language rust --expiry 1h
-0xbin put example.txt --once
+printf 'hello\n' | faintly put
+faintly put example.txt --title Example --language rust --expiry 1h
+faintly put example.txt --once
 ```
 
-Creation uses `https://0xbin.app` by default. `--server <URL>` overrides
-`OXBIN_URL` for self-hosted instances and local development.
+Creation uses `https://faintly.cv` by default. `--server <URL>` overrides
+`FAINTLY_URL` for self-hosted instances and local development.
 
 Human-readable output is only the canonical sharing URL. `--json` emits one
 line with a stable, content-free result shape:
 
 ```json
-{"version":1,"slug":"radiantcolorfulpomeranian","url":"https://0xbin.app/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
+{"version":1,"slug":"radiantcolorfulpomeranian","url":"https://faintly.cv/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
 ```
 
 ## Plaintext retrieval
@@ -41,9 +41,9 @@ line with a stable, content-free result shape:
 Retrieve using either a slug or a complete sharing URL:
 
 ```text
-0xbin get radiantcolorfulpomeranian
-0xbin get https://0xbin.app/radiantcolorfulpomeranian
-0xbin get radiantcolorfulpomeranian --raw
+faintly get radiantcolorfulpomeranian
+faintly get https://faintly.cv/radiantcolorfulpomeranian
+faintly get radiantcolorfulpomeranian --raw
 ```
 
 Both normal and raw retrieval write the paste content exactly to standard
@@ -54,7 +54,7 @@ A normal `get` never consumes a burn-after-read paste; use the separate
 ## Burn-after-read consumption
 
 ```text
-0xbin consume <SLUG|URL>
+faintly consume <SLUG|URL>
 ```
 
 The command fetches only burn metadata, warns that the paste will be destroyed,
@@ -68,7 +68,7 @@ retried.
 Add `--encrypt` when creating sensitive text:
 
 ```text
-printf 'sensitive text\n' | 0xbin put --encrypt
+printf 'sensitive text\n' | faintly put --encrypt
 ```
 
 The CLI encrypts the title, language, and content locally with AES-256-GCM.
@@ -104,36 +104,23 @@ in human-readable diagnostics when available.
 | 7 | Decryption failure |
 | 8 | Service or protocol failure |
 
-## Development
-
-The project uses stable Rust with the 2024 edition.
-
 ## Install
 
-Use a release archive for your platform and verify its published SHA-256
-checksum before placing `0xbin` on your `PATH`. Developers can build from a
-clean checkout with `cargo build --release`; the binary is
-`target/release/0xbin` (`0xbin.exe` on Windows).
+Build the `faintly` command from this checkout with stable Rust.
 
-Rust users can install the published crate with:
-
-```text
-cargo install zeroxbin-cli
+```sh
+cargo install --path . --locked
 ```
 
-Arch Linux users can install the published AUR package with an AUR helper:
+This source tree uses the new name. [Earlier releases](https://github.com/0atxl/faintly-cli/releases)
+and existing Cargo and AUR installations retain their original command. Update
+scripts to invoke `faintly` after installing this version. For private instances, set
+`FAINTLY_URL` to your own origin before running any command. Older environment
+variable names are ignored. Without an override, uploads go to the public service. See [AUR packaging](packaging/aur) for release details.
 
-```text
-yay -S 0xbin-cli
-# or: paru -S 0xbin-cli
-```
+## Development
 
-`pacman -S 0xbin-cli` is unavailable unless the package is accepted into an
-official Arch repository. The AUR metadata is maintained in
-[`packaging/aur`](packaging/aur) and installs the verified Linux x86_64 GitHub
-release archive.
-
-Release validation and the pinned 0xbin server contract revision are recorded
+Release checks and the Faintly server contract revision are listed
 in [docs/RELEASE.md](docs/RELEASE.md).
 
 ```text
@@ -144,5 +131,5 @@ cargo test
 cargo build --release
 ```
 
-The server contract and security semantics live in the sibling `0xbin`
+The server contract and security semantics live in the sibling `faintly`
 repository. See `AGENTS.md` before changing behaviour.

@@ -8,11 +8,11 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+use faintly_cli::model::MAX_CONTENT_BYTES;
 use serde_json::Value;
-use zeroxbin_cli::model::MAX_CONTENT_BYTES;
 
 const SLUG: &str = "radiantcolorfulpomeranian";
-const URL: &str = "https://0xbin.app/radiantcolorfulpomeranian";
+const URL: &str = "https://faintly.cv/radiantcolorfulpomeranian";
 const EXPIRES_AT: &str = "2026-07-29T12:00:00Z";
 
 #[derive(Debug)]
@@ -95,18 +95,18 @@ fn read_request(stream: &mut TcpStream) -> CapturedRequest {
 }
 
 fn run(args: &[&str], stdin: &[u8]) -> Output {
-    run_with_oxbin_url(args, stdin, None)
+    run_with_faintly_url(args, stdin, None)
 }
 
-fn run_with_oxbin_url(args: &[&str], stdin: &[u8], oxbin_url: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_0xbin"));
+fn run_with_faintly_url(args: &[&str], stdin: &[u8], faintly_url: Option<&str>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_faintly"));
     command.args(args);
-    match oxbin_url {
+    match faintly_url {
         Some(value) => {
-            command.env("OXBIN_URL", value);
+            command.env("FAINTLY_URL", value);
         }
         None => {
-            command.env_remove("OXBIN_URL");
+            command.env_remove("FAINTLY_URL");
         }
     }
     let mut child = command
@@ -122,7 +122,7 @@ fn run_with_oxbin_url(args: &[&str], stdin: &[u8], oxbin_url: Option<&str>) -> O
 fn temporary_file(contents: &[u8]) -> PathBuf {
     static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
     let path = std::env::temp_dir().join(format!(
-        "0xbin-cli-put-{}-{}",
+        "faintly-cli-put-{}-{}",
         std::process::id(),
         NEXT_FILE.fetch_add(1, Ordering::Relaxed)
     ));
@@ -133,7 +133,7 @@ fn temporary_file(contents: &[u8]) -> PathBuf {
 #[test]
 fn puts_stdin_and_prints_only_the_canonical_url() {
     let server = TestServer::spawn();
-    let output = run_with_oxbin_url(
+    let output = run_with_faintly_url(
         &[
             "put",
             "--title",
@@ -168,7 +168,7 @@ fn puts_stdin_and_prints_only_the_canonical_url() {
 fn once_reads_a_file_and_emits_versioned_content_free_json() {
     let server = TestServer::spawn();
     let path = temporary_file(b"secret text");
-    let output = run_with_oxbin_url(
+    let output = run_with_faintly_url(
         &[
             "put",
             "--once",
@@ -262,7 +262,7 @@ fn rejects_non_utf8_content_before_upload() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: input is not valid UTF-8\n"
+        "faintly: input is not valid UTF-8\n"
     );
 }
 
