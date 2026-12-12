@@ -423,7 +423,7 @@ mod tests {
     fn decodes_current_response_shapes() {
         let created: CreatePasteResponse = serde_json::from_value(serde_json::json!({
             "slug": "radiantcolorfulpomeranian",
-            "url": "https://0xbin.app/radiantcolorfulpomeranian",
+            "url": "https://faintly.cv/radiantcolorfulpomeranian",
             "expires_at": "2026-07-29T12:00:00Z"
         }))
         .unwrap();

@@ -133,14 +133,14 @@ mod tests {
     #[test]
     fn parses_bare_slug_against_default_origin() {
         let target = Target::parse(SLUG).unwrap();
-        assert_eq!(target.origin(), &Url::parse("https://0xbin.app/").unwrap());
+        assert_eq!(target.origin(), &Url::parse("https://faintly.cv/").unwrap());
         assert_eq!(target.slug(), SLUG);
         assert_eq!(target.fragment_key(), None);
     }
 
     #[test]
     fn parses_plaintext_and_encrypted_sharing_urls() {
-        let plaintext = Target::parse(&format!("https://0xbin.app/{SLUG}")).unwrap();
+        let plaintext = Target::parse(&format!("https://faintly.cv/{SLUG}")).unwrap();
         assert_eq!(plaintext.slug(), SLUG);
         assert_eq!(plaintext.fragment_key(), None);
 
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn target_debug_output_redacts_fragment_key() {
         let encoded_key = key();
-        let target = Target::parse(&format!("https://0xbin.app/{SLUG}#{encoded_key}")).unwrap();
+        let target = Target::parse(&format!("https://faintly.cv/{SLUG}#{encoded_key}")).unwrap();
         let debug = format!("{target:?}");
         assert!(!debug.contains(&encoded_key));
         assert!(debug.contains("has_fragment_key"));
@@ -167,12 +167,12 @@ mod tests {
     #[test]
     fn rejects_unsafe_or_ambiguous_urls() {
         for input in [
-            "ftp://0xbin.app/radiantcolorfulpomeranian",
-            "https://user@0xbin.app/radiantcolorfulpomeranian",
-            "https://0xbin.app/radiantcolorfulpomeranian?key=secret",
-            "https://0xbin.app/extra/radiantcolorfulpomeranian",
-            "https://0xbin.app/radiantcolorfulpomeranian/",
-            "https://0xbin.app/UPPERCASE",
+            "ftp://faintly.cv/radiantcolorfulpomeranian",
+            "https://user@faintly.cv/radiantcolorfulpomeranian",
+            "https://faintly.cv/radiantcolorfulpomeranian?key=secret",
+            "https://faintly.cv/extra/radiantcolorfulpomeranian",
+            "https://faintly.cv/radiantcolorfulpomeranian/",
+            "https://faintly.cv/UPPERCASE",
         ] {
             assert_eq!(Target::parse(input), Err(TargetError::InvalidTarget));
         }
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn rejects_malformed_fragment_keys_without_echoing_them() {
         for fragment in ["", "short", "not+base64", &format!("{}=", key())] {
-            let input = format!("https://0xbin.app/{SLUG}#{fragment}");
+            let input = format!("https://faintly.cv/{SLUG}#{fragment}");
             let error = Target::parse(&input).unwrap_err();
             assert_eq!(error, TargetError::InvalidFragmentKey);
             if !fragment.is_empty() {

@@ -38,8 +38,8 @@ permanent pastes, file uploads, administration, interactive TUI screens,
 clipboard dependencies, telemetry, or automatic language detection without an
 explicit scope decision.
 
-The hosted backend is `https://0xbin.app`. Use it by default. A command-line
-server option and `OXBIN_URL` exist only for self-hosted instances and local
+The hosted backend is `https://faintly.cv`. Use it by default. A command-line
+server option and `FAINTLY_URL` exist only for self-hosted instances and local
 development; do not require configuration before the hosted service can be
 used.
 

@@ -1,6 +1,6 @@
 [package]
-name = "faintly-cli"
-version = "0.1.2"
+name = "faintly"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.87"
 description = "A fast, lightweight command-line client for Faintly"

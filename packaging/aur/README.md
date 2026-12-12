@@ -1,11 +1,8 @@
-# AUR packaging
+# Arch packaging
 
-`PKGBUILD` and `.SRCINFO` still target the published v0.1.2 archive. Keep
-its package name, binary name and checksum together until a Faintly release
-is published.
-
-For the first Faintly release, start with `PKGBUILD.template`. Use an
-available AUR package name and the exact version and SHA-256 from the signed-off
-release artifacts. Verify with `makepkg --verifysource`, build with
-`makepkg -f`, test the package and regenerate `.SRCINFO` with
-`makepkg --printsrcinfo > .SRCINFO`. Publishing to the AUR is a separate step.
+After publishing the `faintly` crate, copy `PKGBUILD.template` to `PKGBUILD`
+in the new AUR checkout. Set the released version and use the SHA-256 from
+the corresponding crates.io index entry. Never reuse an earlier binary archive
+checksum. Run `makepkg --verifysource`, `makepkg --cleanbuild` and
+`makepkg --printsrcinfo > .SRCINFO`. Check the installed command before
+publishing. Request a merge of the previous listing only after the new one works.

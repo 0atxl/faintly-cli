@@ -88,7 +88,7 @@ fn read_request(stream: &mut TcpStream) -> CapturedRequest {
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_faintly"))
         .args(args)
-        .env_remove("OXBIN_URL")
+        .env_remove("FAINTLY_URL")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -291,6 +291,6 @@ fn subsequent_not_found_after_preflight_is_generic() {
 
 #[test]
 fn parse_target_does_not_expose_keys_in_test_diagnostics() {
-    let target = Target::parse(&format!("https://0xbin.app/{SLUG}#{FIXED_KEY}")).unwrap();
+    let target = Target::parse(&format!("https://faintly.cv/{SLUG}#{FIXED_KEY}")).unwrap();
     assert!(!format!("{target:?}").contains(FIXED_KEY));
 }

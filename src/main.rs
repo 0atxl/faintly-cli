@@ -36,12 +36,12 @@ Put options:
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
   --encrypt            Encrypt title, language, and content locally
-  --server <URL>       Override OXBIN_URL and https://0xbin.app
+  --server <URL>       Override FAINTLY_URL and https://faintly.cv
   --json               Emit stable versioned JSON
 
 Get options:
   --raw                Use the plaintext raw endpoint
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
 ";
 
@@ -56,13 +56,13 @@ Options:
   --expiry <DURATION>  Expire after 1h, 24h (default), or 72h
   --once               Burn after one deliberate read; unopened expiry is 72h
   --encrypt            Encrypt title, language, and content locally
-  --server <URL>       Override OXBIN_URL and https://0xbin.app
+  --server <URL>       Override FAINTLY_URL and https://faintly.cv
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 
 Consume options:
   --yes                Confirm destruction without an interactive prompt
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
 ";
 
@@ -74,7 +74,7 @@ burn-after-read paste.
 
 Options:
   --raw                Use the plaintext raw endpoint
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
@@ -90,7 +90,7 @@ verified. A wrong or missing key cannot be retried.
 
 Options:
   --yes                Confirm destruction without an interactive prompt
-  --server <URL>       Override OXBIN_URL and the sharing-URL origin
+  --server <URL>       Override FAINTLY_URL and the sharing-URL origin
   --json               Emit stable versioned JSON
   -h, --help           Show this help
 ";
@@ -612,11 +612,11 @@ fn client_for_target(target: &Target, server: Option<String>) -> Result<ApiClien
 fn resolve_server_override(explicit: Option<String>) -> Result<Option<String>, CliError> {
     match explicit {
         Some(server) => Ok(Some(server)),
-        None => std::env::var_os("OXBIN_URL")
+        None => std::env::var_os("FAINTLY_URL")
             .map(|server| {
                 server
                     .into_string()
-                    .map_err(|_| CliError::usage("OXBIN_URL is not valid UTF-8"))
+                    .map_err(|_| CliError::usage("FAINTLY_URL is not valid UTF-8"))
             })
             .transpose(),
     }

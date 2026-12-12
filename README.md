@@ -26,14 +26,14 @@ faintly put example.txt --title Example --language rust --expiry 1h
 faintly put example.txt --once
 ```
 
-Creation uses `https://0xbin.app` by default. `--server <URL>` overrides
-`OXBIN_URL` for self-hosted instances and local development.
+Creation uses `https://faintly.cv` by default. `--server <URL>` overrides
+`FAINTLY_URL` for self-hosted instances and local development.
 
 Human-readable output is only the canonical sharing URL. `--json` emits one
 line with a stable, content-free result shape:
 
 ```json
-{"version":1,"slug":"radiantcolorfulpomeranian","url":"https://0xbin.app/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
+{"version":1,"slug":"radiantcolorfulpomeranian","url":"https://faintly.cv/radiantcolorfulpomeranian","expires_at":"2026-07-29T12:00:00Z"}
 ```
 
 ## Plaintext retrieval
@@ -42,7 +42,7 @@ Retrieve using either a slug or a complete sharing URL:
 
 ```text
 faintly get radiantcolorfulpomeranian
-faintly get https://0xbin.app/radiantcolorfulpomeranian
+faintly get https://faintly.cv/radiantcolorfulpomeranian
 faintly get radiantcolorfulpomeranian --raw
 ```
 
@@ -114,12 +114,13 @@ cargo install --path . --locked
 
 This source tree uses the new name. [Earlier releases](https://github.com/0atxl/faintly-cli/releases)
 and existing Cargo and AUR installations retain their original command. Update
-scripts to invoke `faintly` after installing this version. The server override
-`OXBIN_URL` is unchanged. See [AUR packaging](packaging/aur) for release details.
+scripts to invoke `faintly` after installing this version. For private instances, set
+`FAINTLY_URL` to your own origin before running any command. Older environment
+variable names are ignored. Without an override, uploads go to the public service. See [AUR packaging](packaging/aur) for release details.
 
 ## Development
 
-Release validation and the pinned Faintly server contract revision are recorded
+Release checks and the Faintly server contract revision are listed
 in [docs/RELEASE.md](docs/RELEASE.md).
 
 ```text

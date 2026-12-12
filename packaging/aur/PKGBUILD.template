@@ -1,18 +1,27 @@
-# Copy this file to PKGBUILD after the v${pkgver} GitHub release is published,
-# then replace REPLACE_WITH_SHA256SUM with the release archive's SHA-256 value.
-pkgname=faintly-cli
-pkgver=REPLACE_WITH_RELEASE_VERSION
+pkgname=faintly
+pkgver=1.0.0
 pkgrel=1
-pkgdesc='Fast command-line client for the ephemeral Faintly paste service'
-arch=('x86_64')
+pkgdesc='Command-line client for the Faintly paste service'
+arch=('x86_64' 'aarch64')
 url='https://github.com/0atxl/faintly-cli'
 license=('MIT')
-depends=('gcc-libs')
-source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/faintly-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz")
-sha256sums_x86_64=('REPLACE_WITH_SHA256SUM')
+depends=('gcc-libs' 'glibc' 'ca-certificates')
+makedepends=('cargo')
+source=("https://static.crates.io/crates/${pkgname}/${pkgname}-${pkgver}.crate")
+sha256sums=('REPLACE_WITH_SHA256SUM')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo build --release --frozen
+}
 
 package() {
-  local archive_dir="faintly-v${pkgver}-x86_64-unknown-linux-gnu"
-  install -Dm755 "${archive_dir}/faintly" "${pkgdir}/usr/bin/faintly"
-  install -Dm644 "${archive_dir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  cd "$pkgname-$pkgver"
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

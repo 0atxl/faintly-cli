@@ -220,13 +220,13 @@ mod tests {
 
     #[test]
     fn appends_only_a_valid_key_as_a_local_url_fragment() {
-        let url = with_key_fragment("https://0xbin.app/quietbrightotter", FIXED_KEY).unwrap();
+        let url = with_key_fragment("https://faintly.cv/quietbrightotter", FIXED_KEY).unwrap();
         assert_eq!(
             url,
-            format!("https://0xbin.app/quietbrightotter#{FIXED_KEY}")
+            format!("https://faintly.cv/quietbrightotter#{FIXED_KEY}")
         );
         assert_eq!(
-            with_key_fragment("https://0xbin.app/paste", "short"),
+            with_key_fragment("https://faintly.cv/paste", "short"),
             Err(super::EncryptionError)
         );
     }
