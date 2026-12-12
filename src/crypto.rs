@@ -1,6 +1,6 @@
 //! Local AES-256-GCM encryption and decryption.
 //!
-//! Fragment keys must never be sent to the 0xbin backend or included in logs.
+//! Fragment keys must never be sent to the Faintly backend or included in logs.
 
 use std::fmt;
 

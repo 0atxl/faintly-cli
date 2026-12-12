@@ -10,7 +10,7 @@ use crate::api::DEFAULT_SERVER_URL;
 
 const KEY_BYTES: usize = 32;
 
-/// The 0xbin server currently accepts lowercase alphabetic slugs.
+/// The Faintly server currently accepts lowercase alphabetic slugs.
 pub fn is_slug(value: &str) -> bool {
     !value.is_empty() && value.len() <= 128 && value.bytes().all(|byte| byte.is_ascii_lowercase())
 }

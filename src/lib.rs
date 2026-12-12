@@ -1,4 +1,4 @@
-//! Reusable client primitives for the 0xbin CLI and future integrations.
+//! Reusable client primitives for the Faintly CLI and future integrations.
 
 pub mod api;
 pub mod crypto;

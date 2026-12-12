@@ -78,7 +78,7 @@ fn read_request(stream: &mut TcpStream) -> CapturedRequest {
 }
 
 fn run(args: &[&str], oxbin_url: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_0xbin"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_faintly"));
     command
         .args(args)
         .stdin(Stdio::null())
@@ -217,7 +217,7 @@ fn preserves_generic_not_found_failures() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: paste not found\n0xbin: request ID: request-404\n"
+        "faintly: paste not found\nfaintly: request ID: request-404\n"
     );
     assert_eq!(server.finish().method, "GET");
 }

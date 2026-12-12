@@ -8,8 +8,8 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+use faintly_cli::model::MAX_CONTENT_BYTES;
 use serde_json::Value;
-use zeroxbin_cli::model::MAX_CONTENT_BYTES;
 
 const SLUG: &str = "radiantcolorfulpomeranian";
 const URL: &str = "https://0xbin.app/radiantcolorfulpomeranian";
@@ -99,7 +99,7 @@ fn run(args: &[&str], stdin: &[u8]) -> Output {
 }
 
 fn run_with_oxbin_url(args: &[&str], stdin: &[u8], oxbin_url: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_0xbin"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_faintly"));
     command.args(args);
     match oxbin_url {
         Some(value) => {
@@ -122,7 +122,7 @@ fn run_with_oxbin_url(args: &[&str], stdin: &[u8], oxbin_url: Option<&str>) -> O
 fn temporary_file(contents: &[u8]) -> PathBuf {
     static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
     let path = std::env::temp_dir().join(format!(
-        "0xbin-cli-put-{}-{}",
+        "faintly-cli-put-{}-{}",
         std::process::id(),
         NEXT_FILE.fetch_add(1, Ordering::Relaxed)
     ));
@@ -262,7 +262,7 @@ fn rejects_non_utf8_content_before_upload() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        "0xbin: input is not valid UTF-8\n"
+        "faintly: input is not valid UTF-8\n"
     );
 }
 
